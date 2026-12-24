@@ -106,7 +106,7 @@ erpnext.utils.get_party_details = function (frm, method, args, callback) {
 		);
 	}
 
-	args.currency = frm.doc.currency;
+	args.currency = args.currency || frm.doc.currency;
 	args.company = frm.doc.company;
 	args.doctype = frm.doc.doctype;
 	frappe.call({

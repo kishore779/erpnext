@@ -32,6 +32,39 @@ from erpnext.tests.utils import ERPNextTestSuite
 
 
 class TestPaymentEntry(ERPNextTestSuite):
+	def test_unallocated_amount_requires_exchange_rate_for_nonzero_balance(self):
+		company_currency = frappe.get_cached_value("Company", "_Test Company", "default_currency")
+		for payment_type, base_amount_field, exchange_rate_field in (
+			("Receive", "base_paid_amount", "source_exchange_rate"),
+			("Pay", "base_received_amount", "target_exchange_rate"),
+		):
+			for allocated_amount in (0, 101):
+				with self.subTest(payment_type=payment_type, allocated_amount=allocated_amount):
+					payment = frappe.new_doc("Payment Entry")
+					payment.payment_type = payment_type
+					payment.party = "_Test Customer"
+					payment.party_account_currency = "EUR"
+					payment.company = "_Test Company"
+					payment.posting_date = "2026-01-15"
+					payment.set(base_amount_field, 100)
+					payment.base_total_allocated_amount = allocated_amount
+					payment.set(exchange_rate_field, 0)
+
+					with self.assertRaises(frappe.ValidationError) as error:
+						payment.set_unallocated_amount()
+
+					self.assertIn(f"EUR to {company_currency}", str(error.exception))
+					self.assertIn(payment.posting_date, str(error.exception))
+
+	def test_internal_transfer_with_zero_unallocated_amount_needs_no_party_rate(self):
+		payment = frappe.new_doc("Payment Entry")
+		payment.payment_type = "Internal Transfer"
+		payment.target_exchange_rate = 0
+
+		payment.set_amounts()
+
+		self.assertEqual(payment.unallocated_amount, 0)
+
 	def test_foreign_unallocated_amount_precision(self):
 		for create_invoice, party in (
 			(

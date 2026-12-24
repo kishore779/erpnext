@@ -1300,10 +1300,34 @@ class PaymentEntry(AccountsController):
 		)
 
 	def set_unallocated_amount(self):
+		base_unallocated_amount = self.get_base_unallocated_amount()
+		if base_unallocated_amount == 0:
+			self.unallocated_amount = 0
+			return
+
+		exchange_rate = flt(self.get_exchange_rate())
+
+		if exchange_rate <= 0:
+			frappe.throw(
+				_(
+					"A valid exchange rate from {0} to {1} is required "
+					"to calculate the unallocated amount for the "
+					"Payment Entry dated {2}. Please configure a "
+					"Currency Exchange record or provide a valid rate."
+				).format(
+					self.party_account_currency,
+					erpnext.get_company_currency(self.company),
+					self.posting_date,
+				),
+				title=_("Missing Exchange Rate"),
+			)
+
 		self.unallocated_amount = flt(
-			max(self.get_base_unallocated_amount(), 0) / self.get_exchange_rate(),
+			max(0, base_unallocated_amount) / exchange_rate,
 			get_field_precision(
-				self.meta.get_field("unallocated_amount"), self, currency=self.party_account_currency
+				self.meta.get_field("unallocated_amount"),
+				self,
+				currency=self.party_account_currency,
 			),
 		)
 
